@@ -1,0 +1,166 @@
+```html
+<!doctype html>
+<html lang="en" id="htmlRoot">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Formiqo — Order Management (Local Storage Demo)</title>
+
+  <!-- Tailwind CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- bcryptjs for password hashing in the browser -->
+  <script src="https://cdn.jsdelivr.net/npm/bcryptjs@2.4.3/dist/bcrypt.min.js"></script>
+
+  <!-- Chart.js for dashboard charts -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.3.0/dist/chart.umd.min.js"></script>
+
+  <style>
+    /* Small helpers */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    /* Printable document styling */
+    @media print {
+      body { -webkit-print-color-adjust: exact; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800" data-theme="light">
+  <div id="app" class="min-h-screen flex flex-col">
+
+    <!-- Top navigation -->
+    <header class="bg-white shadow-sm sticky top-0 z-40">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-between h-14 items-center">
+          <div class="flex items-center gap-3">
+            <button id="toggleSidebar" class="p-2 rounded-md hover:bg-slate-100 focus:outline-none no-print" aria-label="Toggle menu">
+              <!-- hamburger -->
+              <svg class="w-6 h-6 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M4 6h16M4 12h16M4 18h16"/>
+              </svg>
+            </button>
+            <div class="text-lg font-semibold">Formiqo OMS (Local) <span id="envBadge" class="ml-3 text-sm text-slate-500">Demo</span></div>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <div class="flex items-center gap-2">
+              <label class="text-sm text-slate-500">Language</label>
+              <select id="langSelect" class="border rounded px-2 py-1 text-sm">
+                <option value="en">English</option>
+                <option value="ar">العربية</option>
+              </select>
+            </div>
+
+            <div id="userArea" class="flex items-center gap-3">
+              <!-- Filled by JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="flex-1 flex overflow-hidden">
+      <!-- Sidebar -->
+      <aside id="sidebar" class="w-64 bg-white border-r no-print hidden md:block">
+        <nav class="p-4">
+          <ul class="space-y-1 text-sm">
+            <li><button data-view="dashboard" class="navBtn w-full text-left px-3 py-2 rounded hover:bg-slate-50">Dashboard</button></li>
+            <li><button data-view="orders" class="navBtn w-full text-left px-3 py-2 rounded hover:bg-slate-50">Orders</button></li>
+            <li><button data-view="customers" class="navBtn w-full text-left px-3 py-2 rounded hover:bg-slate-50">Customers</button></li>
+            <li><button data-view="suppliers" class="navBtn w-full text-left px-3 py-2 rounded hover:bg-slate-50">Suppliers</button></li>
+            <li><button data-view="materials" class="navBtn w-full text-left px-3 py-2 rounded hover:bg-slate-50">Materials</button></li>
+            <li><button data-view="documents" class="navBtn w-full text-left px-3 py-2 rounded hover:bg-slate-50">Documents</button></li>
+            <li><button data-view="settings" class="navBtn w-full text-left px-3 py-2 rounded hover:bg-slate-50">System</button></li>
+            <li><button data-view="audit" class="navBtn w-full text-left px-3 py-2 rounded hover:bg-slate-50">Audit Log</button></li>
+          </ul>
+        </nav>
+      </aside>
+
+      <!-- Main content -->
+      <main id="main" class="flex-1 overflow-auto p-6">
+        <!-- Content injected here -->
+      </main>
+    </div>
+
+    <footer class="text-center text-sm text-slate-500 py-4 no-print">
+      Formiqo demo — All data stored in this browser (Local Storage).
+    </footer>
+  </div>
+
+  <!-- Login Modal (shown when not authenticated) -->
+  <div id="loginModal" class="fixed inset-0 bg-black/40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-lg shadow-lg w-full max-w-md p-6">
+      <h2 class="text-xl font-semibold mb-3">Sign in to Formiqo (Demo)</h2>
+
+      <form id="loginForm" class="space-y-3">
+        <div>
+          <label class="block text-sm text-slate-600">Username</label>
+          <input id="loginUsername" class="w-full border rounded px-3 py-2" required />
+        </div>
+        <div>
+          <label class="block text-sm text-slate-600">Password</label>
+          <input id="loginPassword" type="password" class="w-full border rounded px-3 py-2" required />
+        </div>
+
+        <div class="flex items-center justify-between">
+          <div class="text-xs text-slate-500">Demo users: admin/Manager/user/viewer (passwords: admin123/manager123/user123/view123)</div>
+          <div class="flex items-center gap-2">
+            <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded">Sign in</button>
+            <button type="button" id="continueAsGuest" class="text-slate-600 px-3 py-2 rounded">Continue as Guest</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Templates for documents (hidden) -->
+  <template id="docTemplate">
+    <div class="p-6 max-w-3xl mx-auto bg-white shadow">
+      <header class="flex justify-between items-center mb-6">
+        <div>
+          <h1 class="text-2xl font-bold" data-doc-title></h1>
+          <div class="text-sm text-slate-600" data-doc-sub></div>
+        </div>
+        <div class="text-sm text-right">
+          <div data-company-name class="font-semibold"></div>
+          <div data-company-address class="text-slate-600"></div>
+        </div>
+      </header>
+
+      <section class="mb-4">
+        <div class="text-sm text-slate-600"><strong>To:</strong> <span data-to></span></div>
+        <div class="text-sm text-slate-600"><strong>Date:</strong> <span data-date></span></div>
+        <div class="text-sm text-slate-600"><strong>Ref:</strong> <span data-ref></span></div>
+      </section>
+
+      <table class="w-full border-collapse mb-4">
+        <thead>
+          <tr class="bg-slate-100">
+            <th class="border px-2 py-1 text-left text-sm">#</th>
+            <th class="border px-2 py-1 text-left text-sm">Material</th>
+            <th class="border px-2 py-1 text-right text-sm">Qty</th>
+            <th class="border px-2 py-1 text-right text-sm">Unit Price</th>
+            <th class="border px-2 py-1 text-right text-sm">Total</th>
+          </tr>
+        </thead>
+        <tbody data-lines></tbody>
+      </table>
+
+      <div class="text-right">
+        <div class="text-sm"><strong>Subtotal:</strong> <span data-subtotal></span></div>
+        <div class="text-sm"><strong>Taxes:</strong> <span data-taxes></span></div>
+        <div class="text-lg font-semibold"><strong>Total:</strong> <span data-total></span></div>
+      </div>
+
+      <footer class="mt-8 text-xs text-slate-600">
+        <div>Generated by Formiqo Local Demo</div>
+      </footer>
+    </div>
+  </template>
+
+  <!-- Main application script -->
+  <script src="app.js"></script>
+</body>
+</html>
